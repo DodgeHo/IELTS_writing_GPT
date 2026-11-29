@@ -1,107 +1,240 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN" data-theme="auto">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IELTS Writing Hinter</title>
-    <link rel="stylesheet" href="styles.css">
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>IELTS Writing 陪练 · 多维评分</title>
+<meta name="description" content="按官方评分标准逐维度诊断雅思写作，标注原文证据，给出范文与下一篇行动计划。">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🖋</text></svg>">
 </head>
 <body>
-    <h1>IELTS Writing GPT</h1>
-    <label>GPT模型设置：</label>
-    <div style="display: flex; gap: 40px; margin: 0 20px;">
-        <div>
-            <label for="apiKey">API Key:</label>
-            <input type="password" id="apiKey" placeholder="Enter your API key" style="margin-right: 15px;">
-        </div>
 
-        <div>
-            <label for="baseUrl">Base URL:</label>
-            <input type="text" id="baseUrl" placeholder="Enter the base URL" style="margin-right: 15px;">
-        </div>
+<div class="app">
 
-        <div>
-            <label for="modelName">Model Name:</label>
-            <input type="text" id="modelName" placeholder="Enter the model name" style="margin-right: 15px;">
-        </div>
-    </div>
-    <hr style="border: 1px solid black; width: 100%;">
-
-    <div class="tab-container">
-        <div class="processing-overlay"></div>
-        <div class="tab-buttons">
-            <button class="tab-button active h3" onclick="switchTab('hinter')">IELTS Writing Hinter 写作提示生成</button>
-            <button class="tab-button h3" onclick="switchTab('evaluator')">IELTS Writing Evaluator 写作评分反馈</button>
-        </div>
-
-        <!-- 写作提示标签页内容 -->
-        <div id="hinterTab" class="tab-content active">
-            <h3>请在下方输入一个雅思写作的题目，系统会生成写作提示和相关词汇建议以及写作范文。</h3>
-            <div>
-                <h2>Topic Text</h2>
-                <div id="taskSelectorContainer"></div>
-                <div class="upload-controls">
-                    <input type="file" id="fileInput" accept=".txt" style="display: none;">
-                    <button class="upload" id="uploadButton">上传txt到文本框</button>
-                </div>
-                <div class="textarea-wrapper">
-                    <textarea id="topicText" rows="8"></textarea>
-                </div>
-            </div>
-            <br />
-            <div class="button-group">
-                <button onclick="processTopic()">一键生成</button>
-            </div>
-        </div>
-
-        <!-- 写作评分标签页内容 -->
-        <div id="evaluatorTab" class="tab-content">
-            <h3>请在下方输入一篇雅思写作题目及你的作文，系统会生成写作评分反馈和优化建议。</h3>
-            <div>
-                <h2>Essay Text</h2>
-                <div id="taskSelectorContainer2"></div>
-                <div class="upload-controls">
-                    <input type="file" id="fileInput" accept=".txt" style="display: none;">
-                    <button class="upload" id="uploadButton2">上传txt到文本框</button>
-                </div>
-                <div class="textarea-wrapper">
-                    <textarea id="essayText" rows="8"></textarea>
-                </div>
-            </div>
-            <br />
-            <div class="button-group">
-                <button onclick="processEvaluation()">一键生成</button>
-            </div>
-        </div>
+  <!-- ============ 顶栏 ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">🖋</span>
+      <span class="brand-name">IELTS Writing 陪练</span>
+      <span class="brand-tag" id="modelTag">—</span>
     </div>
 
-    <hr style="border: 1px solid black; width: 100%;">
+    <div class="topbar-mid">
+      <div class="seg" role="tablist" aria-label="任务类型">
+        <button class="seg-btn" data-task="1" role="tab">Task 1</button>
+        <button class="seg-btn on" data-task="2" role="tab">Task 2</button>
+      </div>
+      <div class="seg" role="tablist" aria-label="评分深度">
+        <button class="seg-btn on" data-mode="standard" role="tab" title="1 次调用，最快">标准</button>
+        <button class="seg-btn" data-mode="deep" role="tab" title="4 路并行，单维度更稳">精评</button>
+      </div>
+    </div>
 
-    <div>
-        <div class="status-header">
-            <h2>GPT 状态:</h2>
-            <div id="statusSpinner" class="loading-spinner" style="display: none;"></div>
+    <div class="topbar-right">
+      <button class="icon-btn" id="btnHistory" title="历史记录" aria-label="历史记录">◷</button>
+      <button class="icon-btn" id="btnTheme" title="切换主题" aria-label="切换主题">◐</button>
+      <button class="icon-btn" id="btnSettings" title="设置" aria-label="设置">⚙</button>
+    </div>
+  </header>
+
+  <!-- ============ 主体 ============ -->
+  <main class="layout">
+
+    <!-- ---------- 左：输入 ---------- -->
+    <section class="pane pane-input" id="viewInput">
+      <div class="pane-head">
+        <h2>写作</h2>
+        <span class="pill" id="paneTypeLabel">Task 2 议论文</span>
+      </div>
+
+      <div class="field">
+        <label for="topic">题目 <span class="hint">把你考试的 prompt 粘进来</span></label>
+        <textarea id="topic" rows="3" placeholder="Some people think that… Discuss both views and give your own opinion."></textarea>
+        <div class="field-foot">
+          <span class="dim" id="topicLen">0 词</span>
+          <button class="link-btn" id="btnSampleTopic">填个示例题目</button>
         </div>
-        <pre id="status"></pre>
-    </div>
+      </div>
 
-    <div>
-        <h2>生成结果:</h2>
-        <pre id="finalResults"></pre>
-    </div>
-    
-    <button id="downloadHintBtn" class="download-btn" style="display: none;" onclick="downloadHints()">Download Results</button>
-    <button id="downloadEvalBtn" class="download-btn" style="display: none;" onclick="downloadEval()">Download Results</button>
+      <div class="field grow">
+        <label for="essay">
+          作文
+          <span class="hint">写多少算多少，字数不足会被明说</span>
+        </label>
+        <div class="editor">
+          <textarea id="essay" spellcheck="false" placeholder="Paste or type your essay here…&#10;&#10;每个自然段之间空一行，评分会按段落给你定位。"></textarea>
+        </div>
+        <div class="field-foot">
+          <span class="counter" id="wordCounter">0 词</span>
+          <span class="dim" id="paraInfo">0 段</span>
+          <span class="spacer"></span>
+          <button class="link-btn" id="btnClearEssay">清空</button>
+        </div>
+      </div>
 
-    <template id="taskSelector">
-        <select id="task" style="font-size: 16px;">
-            <option value="1">Task 1</option>
-            <option value="2">Task 2</option>
+      <div class="run-bar">
+        <div class="run-opts">
+          <label class="mini">
+            <span>目标分</span>
+            <select id="targetBand">
+              <option value="">不设</option>
+              <option value="6">6.0</option><option value="6.5">6.5</option>
+              <option value="7">7.0</option><option value="7.5">7.5</option>
+              <option value="8">8.0</option>
+            </select>
+          </label>
+          <label class="mini" id="typeSelWrap">
+            <span>题型</span>
+            <select id="taskType"></select>
+          </label>
+        </div>
+        <button class="primary" id="btnRun">
+          <span class="btn-label">开始评分</span>
+          <span class="btn-spin" hidden></span>
+        </button>
+      </div>
+
+      <div class="stages" id="stages" hidden></div>
+      <p class="err" id="errBox" hidden></p>
+    </section>
+
+    <!-- ---------- 右：结果 ---------- -->
+    <section class="pane pane-result" id="viewResult">
+      <nav class="tabs" role="tablist" id="resultTabs">
+        <button class="tab on" data-tab="overview" role="tab">总览</button>
+        <button class="tab" data-tab="markup" role="tab">原文标注</button>
+        <button class="tab" data-tab="issues" role="tab">错误清单</button>
+        <button class="tab" data-tab="rewrite" role="tab">升级范文</button>
+        <button class="tab" data-tab="plan" role="tab">下一步</button>
+        <button class="tab" data-tab="chat" role="tab">追问</button>
+      </nav>
+
+      <div class="tab-panels">
+        <div class="tabpanel on" data-panel="overview" id="panelOverview"></div>
+        <div class="tabpanel" data-panel="markup" id="panelMarkup"></div>
+        <div class="tabpanel" data-panel="issues" id="panelIssues"></div>
+        <div class="tabpanel" data-panel="rewrite" id="panelRewrite"></div>
+        <div class="tabpanel" data-panel="plan" id="panelPlan"></div>
+        <div class="tabpanel" data-panel="chat" id="panelChat">
+          <div class="chat-log" id="chatLog">
+            <p class="empty">评完之后可以在这里追问，比如「第三段为什么不是 7 分」「帮我改写这一句」。</p>
+          </div>
+          <form class="chat-form" id="chatForm">
+            <input id="chatInput" placeholder="问考官…" autocomplete="off">
+            <button class="icon-btn go" type="submit" aria-label="发送">↑</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="empty-state" id="emptyState">
+        <div class="empty-glyph">◍</div>
+        <p>左边贴题写文，右边出诊断。</p>
+        <p class="dim">评分严格按官方公开的 band descriptors 逐条比对，引用必须能在你的原文里找到——找不到的会被剔掉并在界面里告诉你。</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ 移动端底栏 ============ -->
+  <nav class="mobnav">
+    <button class="mob-btn on" data-view="input">写作</button>
+    <button class="mob-btn" data-view="result">结果</button>
+    <button class="mob-btn" data-drawer="history">历史</button>
+    <button class="mob-btn" data-drawer="settings">设置</button>
+  </nav>
+</div>
+
+<!-- ============ 设置抽屉 ============ -->
+<aside class="drawer" id="drawerSettings" aria-hidden="true">
+  <div class="drawer-head">
+    <h2>设置</h2>
+    <button class="icon-btn" data-close>✕</button>
+  </div>
+
+  <div class="drawer-body">
+    <section class="cfg">
+      <h3>模型</h3>
+
+      <div class="row">
+        <label for="provider">供应商</label>
+        <select id="provider"></select>
+      </div>
+
+      <div class="row">
+        <label for="baseUrl">Base URL</label>
+        <input id="baseUrl" type="text" spellcheck="false" placeholder="https://api.example.com/v1">
+      </div>
+
+      <div class="row">
+        <label for="apiKey">API Key</label>
+        <div class="key-wrap">
+          <input id="apiKey" type="password" spellcheck="false" autocomplete="off" placeholder="sk-…">
+          <button class="link-btn" id="btnReveal" type="button">显示</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <label for="model">模型</label>
+        <div class="model-wrap">
+          <input id="model" type="text" spellcheck="false" list="modelList" placeholder="deepseek-chat">
+          <datalist id="modelList"></datalist>
+          <button class="link-btn" id="btnFetchModels" type="button">拉取列表</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <label for="runMode">运行模式</label>
+        <select id="runMode">
+          <option value="proxy">本地代理（推荐）</option>
+          <option value="direct">浏览器直连</option>
         </select>
-    </template>
+      </div>
+      <p class="note" id="modeNote"></p>
+      <p class="note" id="providerNote"></p>
 
-    <script src="ielts_gpt_caller.js"></script>
-    <script src="main.js"></script>
+      <div class="row actions">
+        <button class="ghost" id="btnTest">测试连接</button>
+        <button class="ghost" id="btnSettingsClose">完成</button>
+      </div>
+      <p class="note" id="testResult"></p>
+    </section>
+
+    <section class="cfg">
+      <h3>关于 API Key</h3>
+      <p class="note">
+        Key 只存在你这台机器的 localStorage 里，不经我们任何服务器。
+        但如果用「本地代理」并且手机要连过来，Key 会随请求在局域网里传输——介意的话开一个只在你电脑上用的浏览器窗口。
+      </p>
+    </section>
+
+    <section class="cfg">
+      <h3>数据</h3>
+      <div class="row actions">
+        <button class="ghost" id="btnExport">导出记录</button>
+        <button class="ghost" id="btnImport">导入记录</button>
+        <button class="ghost danger" id="btnReset">清空全部</button>
+      </div>
+      <input type="file" id="importFile" accept=".json" hidden>
+    </section>
+  </div>
+</aside>
+
+<!-- ============ 历史抽屉 ============ -->
+<aside class="drawer" id="drawerHistory" aria-hidden="true">
+  <div class="drawer-head">
+    <h2>历史</h2>
+    <button class="icon-btn" data-close>✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="stats" id="historyStats"></div>
+    <div class="hist-list" id="historyList"></div>
+  </div>
+</aside>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="tip-layer" id="tipLayer" hidden></div>
+
+<script type="module" src="assets/main.js"></script>
 </body>
 </html>

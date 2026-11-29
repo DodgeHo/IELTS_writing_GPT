@@ -1,0 +1,7 @@
+{
+  "_说明": "把本文件复制成 server_keys.json，填上要用的供应商 key。前端 Key 留空时会自动用这里的。",
+  "_供应商 id": "deepseek / dashscope / zhipu / moonshot / ark / openai / anthropic / gemini / openrouter …（见 web/assets/presets.js）",
+  "deepseek": "sk-xxxxxxxxxxxxxxxxxxxxxxxx",
+  "zhipu": "xxxxxxxxxxxxxxxx.xxxxxxxxxxxxxxxx",
+  "openai": "sk-proj-xxxxxxxx"
+}

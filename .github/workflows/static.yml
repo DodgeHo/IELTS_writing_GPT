@@ -1,27 +1,24 @@
-# Simple workflow for deploying static content to GitHub Pages
+# 部署静态站点到 GitHub Pages
 name: Deploy static content to Pages
 
 on:
-  # 在推送到 main 分支时运行
+  # 推送到 main 时运行
   push:
     branches: ["main"]
 
   # 允许手动运行工作流
   workflow_dispatch:
 
-# 设置 GITHUB_TOKEN 的权限
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# 允许一个并发部署
 concurrency:
   group: "pages"
   cancel-in-progress: true
 
 jobs:
-  # 单个部署工作
   deploy:
     environment:
       name: github-pages
@@ -29,14 +26,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+
       - name: Setup Pages
-        uses: actions/configure-pages@v3
+        uses: actions/configure-pages@v5
+
+      # 只发布页面本身。根目录还有 legacy/、server.py、密钥说明文件，
+      # 整个仓库往上一传就都成了公开资源。
+      - name: Stage site
+        run: |
+          mkdir -p _site
+          cp index.html _site/
+          cp -r assets _site/
+          touch _site/.nojekyll
+
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v2
+        uses: actions/upload-pages-artifact@v3
         with:
-          # 上传整个仓库
-          path: '.'
+          path: '_site'
+
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v2
+        uses: actions/deploy-pages@v4

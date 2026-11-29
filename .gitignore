@@ -1,0 +1,17 @@
+# 本地密钥：绝不要提交
+server_keys.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Pages 构建产物
+_site/
+
+# 备份与临时
+*.bak-*
+*.tmp
+.tmp/
+
+# 旧版的 key.cfg 已归档到 legacy/ 且密钥已吊销。
+# 注意：git 历史里仍有那条 key，.gitignore 管不了已经追踪过的提交。
