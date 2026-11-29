@@ -5,7 +5,7 @@
 import { PROVIDERS, getProvider, groupedProviders, PROTOCOLS } from './presets.js';
 import { settings as store, draft, history, exportAll, importAll } from './store.js';
 import { runEvaluation } from './pipeline.js';
-import { callModel, streamModel, listModels, testConnection, ApiError } from './api.js';
+import { callModel, streamModel, listModels, testConnection, ApiError, apiUrl, PROXY_MARK } from './api.js';
 import { wordCount, paragraphCount } from './checks.js';
 import * as UI from './ui.js';
 import { T1_TYPES, T2_TYPES, buildChatMessages, guessT1Type, guessT2Type } from './ielts.js';
@@ -81,7 +81,7 @@ function loadProviderIntoForm(id, { keepKey = false, keepModel = false } = {}) {
   $('#providerNote').textContent = p.note || '';
   $('#modeNote').textContent = p.direct
     ? '这家允许浏览器直连，但 Key 会暴露在前端。建议仍走代理。'
-    : '这家没有开放 CORS，必须走「本地代理」。';
+    : '这家没有开放 CORS，必须走「本站代理」。';
   if (!p.direct && S.mode !== 'proxy') {
     S.mode = 'proxy';
     $('#runMode').value = 'proxy';
@@ -100,19 +100,30 @@ function updateModelTag() {
 /* ------------------------------ 运行模式探测 ------------------------------ */
 
 async function detectProxy() {
+  // 三重判定：HTTP 200 + Content-Type 是 JSON + 魔数对得上。
+  // 只看 r.ok 会被静态站点的 200 HTML 骗过去（子路径部署时尤其危险）。
+  proxyAvailable = false;
   try {
-    const r = await fetch('/api/health', { cache: 'no-store' });
-    proxyAvailable = r.ok;
+    const r = await fetch(apiUrl('health'), {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!r.ok) throw new Error('bad status');
+    const ct = (r.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('application/json')) throw new Error('not json');
+    const j = await r.json();
+    proxyAvailable = j?.ok === true && j?.service === PROXY_MARK;
   } catch (_) {
     proxyAvailable = false;
   }
   if (!proxyAvailable && S.mode === 'proxy') {
     S.mode = 'direct';
     $('#runMode').value = 'direct';
-    $('#modeNote').textContent = '没检测到本地代理（直接打开的静态页），已切到浏览器直连。部分国内服务会因 CORS 失败，用 `python server.py` 启动即可。';
+    $('#modeNote').textContent = '没检测到本站代理，已切到浏览器直连。直连需要供应商返回 CORS 头；国内多数服务不支持，评分会失败，但页面其余功能不受影响。';
   }
   $('#runMode').querySelector('option[value="proxy"]').textContent =
-    proxyAvailable ? '本地代理（推荐）' : '本地代理（未启动）';
+    proxyAvailable ? '本站代理（推荐）' : '本站代理（不可用）';
 }
 
 /* ------------------------------ 字数 ------------------------------ */

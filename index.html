@@ -186,7 +186,7 @@
       <div class="row">
         <label for="runMode">运行模式</label>
         <select id="runMode">
-          <option value="proxy">本地代理（推荐）</option>
+          <option value="proxy">本站代理（推荐）</option>
           <option value="direct">浏览器直连</option>
         </select>
       </div>
@@ -203,8 +203,24 @@
     <section class="cfg">
       <h3>关于 API Key</h3>
       <p class="note">
-        Key 只存在你这台机器的 localStorage 里，不经我们任何服务器。
-        但如果用「本地代理」并且手机要连过来，Key 会随请求在局域网里传输——介意的话开一个只在你电脑上用的浏览器窗口。
+        Key 只存在你这台机器的 localStorage 里。用「本站代理」时 Key 会随请求经过一次服务器转发，
+        服务端不落盘、不记日志、不在明文日志里出现；想完全绕开服务器就把运行模式切成「浏览器直连」。
+      </p>
+    </section>
+
+    <section class="cfg">
+      <h3>关于这个站点</h3>
+      <p class="note">
+        公开实例：<a href="https://anlan.store/ielts/writing/" target="_blank" rel="noopener">anlan.store/ielts/writing</a>。
+        评分的做法是「先写分析再给 band」，四条标准内嵌官方 descriptors 4–9；
+        引用的每一句都必须在你的原文里逐字定位，定位不到就当场剔除并在界面报数——分数不交给模型算。
+      </p>
+      <p class="note">
+        源码 AGPL-3.0：
+        <a href="https://github.com/DodgeHo/IELTS_writing_GPT" target="_blank" rel="noopener">DodgeHo/IELTS_writing_GPT</a>。
+        本站部署版本即该仓库的
+        <a href="https://github.com/DodgeHo/IELTS_writing_GPT/tree/anlan-deploy-2026-11-29" target="_blank" rel="noopener">anlan-deploy-2026-11-29</a>
+        标签（子路径部署 + 代理加固后的代码）。
       </p>
     </section>
 

@@ -10,7 +10,24 @@
  * 统一靠提示词约定 + checks.js 里的容错解析，稳得多。
  */
 
-const TIMEOUT_MS = 180000;
+// 90000 而非 180000：Cloudflare 对回源请求的硬上限是 100s，
+// 超了浏览器只会拿到 524，而上游其实已经跑完、token 照扣。
+const TIMEOUT_MS = 90000;
+
+/**
+ * 本站 API 基址。
+ * 用 import.meta.url 推：api.js 恒在 <应用根>/assets/api.js，所以 ../api/ 恒等于应用根下的 api/。
+ * 这样根站部署（/api/）与子路径部署（/ielts/writing/api/）都不需要改代码，
+ * 也不受页面 URL 是否带尾斜杠影响。
+ * 写成 './api/chat' 会被解析成 assets/api/chat，是错的。
+ */
+const API_BASE = new URL('../api/', import.meta.url);
+
+/** 代理握手魔数：只有真 server.py 会回这个字段，静态服务器的 200 HTML 不可能碰巧撞上 */
+export const PROXY_MARK = 'ielts-writing-proxy';
+
+export const apiUrl = (name, search = '') =>
+  API_BASE.pathname.replace(/\/+$/, '') + '/' + String(name).replace(/^\/+/, '') + search;
 
 export class ApiError extends Error {
   constructor(message, { status, body, provider } = {}) {
@@ -157,12 +174,12 @@ function friendlyNetworkError(err, viaProxy) {
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) {
     if (viaProxy) {
       return new ApiError(
-        '连不上本地代理。确认 `python server.py` 还在跑，或者把运行模式切成「浏览器直连」再试。',
+        '连不上代理。本站的代理没在跑（或网络被挡），把运行模式切成「浏览器直连」再试。',
         { body: m }
       );
     }
     return new ApiError(
-      '请求被浏览器拦下了。多半是对方没有返回 CORS 头——把运行模式切到「本地代理」再试。',
+      '请求被浏览器拦下了。多半是对方没有返回 CORS 头——把运行模式切到「本站代理」再试。',
       { body: m }
     );
   }
@@ -180,7 +197,7 @@ export async function callModel(cfg, messages, opts = {}) {
 
   let url, headers, body;
   if (mode === 'proxy') {
-    url = '/api/chat';
+    url = apiUrl('chat');
     headers = { 'Content-Type': 'application/json' };
     body = JSON.stringify({
       protocol: cfg.protocol,
@@ -249,7 +266,7 @@ export async function streamModel(cfg, messages, onDelta, opts = {}) {
 
   let url, headers, body;
   if (mode === 'proxy') {
-    url = '/api/chat';
+    url = apiUrl('chat');
     headers = { 'Content-Type': 'application/json' };
     body = JSON.stringify({
       protocol: cfg.protocol, baseUrl: cfg.baseUrl, apiKey: cfg.apiKey,
@@ -307,11 +324,17 @@ export async function streamModel(cfg, messages, onDelta, opts = {}) {
 export async function listModels(cfg) {
   const mode = cfg.mode || 'proxy';
   if (mode === 'proxy') {
-    const res = await fetch('/api/models?' + new URLSearchParams({
-      protocol: cfg.protocol, baseUrl: cfg.baseUrl, apiKey: cfg.apiKey || '',
-    }));
-    const j = await res.json();
-    if (!res.ok) throw new ApiError(j.error || '取模型列表失败');
+    // POST 而不是 GET：Key 放 query string 会进 nginx access.log、CF 日志和浏览器历史。
+    const res = await fetch(apiUrl('models'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        protocol: cfg.protocol, baseUrl: cfg.baseUrl, apiKey: cfg.apiKey || '',
+      }),
+      signal: AbortSignal.timeout(30000),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(j.error || '取模型列表失败', { status: res.status });
     return j.models || [];
   }
 
